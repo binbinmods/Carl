@@ -1,0 +1,15 @@
+{
+    "Card0": "crawlerfireinthehole",
+    "Card1": "crawlercarlsjugofboom",
+    "Card2": "punch",
+    "Card3": "crawlermolotov",
+    "Card4": "groundslam",
+    "Card5": "",
+    "CardSpecial0": "",
+    "CardSpecial1": "",
+    "PackClass": "warrior",
+    "PackID": "carl",
+    "PackName": "Carl",
+    "PerkList": [],
+    "RequiredClass": "crawler"
+}

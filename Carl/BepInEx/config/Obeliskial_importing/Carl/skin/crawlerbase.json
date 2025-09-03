@@ -1,0 +1,15 @@
+{
+    "BaseSkin": true,
+    "PerkLevel": 0,
+    "SkinGO": "skincarl",
+    "SkinID": "crawlerbase",
+    "SkinName": "Default",
+    "SkinOrder": 0,
+    "SkinSubclass": "crawler",
+    "Sku": "",
+    "SpritePortrait": "carlPortrait",
+    "SpritePortraitGrande": "carlPortraitGrande",
+    "SpriteSilueta": "carlSilueta",
+    "SpriteSiluetaGrande": "carlSiluetaGrande",
+    "SteamStat": ""
+}
