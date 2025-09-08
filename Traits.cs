@@ -171,7 +171,7 @@ namespace Carl
                 return;
             if (traitData.Id == trait4a)
             {
-                __instance.Pet = "crawlerprincessdonutrare";
+                __instance.Pet = "crawlerprincessdonutthequeenannechonkrare";
             }
         }
 

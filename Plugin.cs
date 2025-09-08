@@ -54,7 +54,8 @@ namespace Carl
             );
             // apply patches            
             string text = "Immortal";
-            AddTextToCardDescription(text, TextLocation.End, "crawlerprincessdonut", includeRare: true);
+            AddTextToCardDescription(text, TextLocation.Beginning, "crawlerprincessdonut", includeAB: true, includeRare: false);
+            AddTextToCardDescription(text, TextLocation.Beginning, "crawlerprincessdonutthequeenannechonkrare", includeAB: false, includeRare: false);
 
 
             harmony.PatchAll();
