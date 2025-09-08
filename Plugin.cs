@@ -2,6 +2,7 @@
 using BepInEx.Logging;
 using HarmonyLib;
 using static Obeliskial_Essentials.Essentials;
+using static Obeliskial_Essentials.CardDescriptionNew;
 using Obeliskial_Essentials;
 using System.IO;
 using UnityEngine;
@@ -52,6 +53,9 @@ namespace Carl
                 _type: ["content", "hero", "trait"]
             );
             // apply patches            
+            string text = "Immortal";
+            AddTextToCardDescription(text, TextLocation.End, "crawlerprincessdonut", includeRare: true);
+
 
             harmony.PatchAll();
         }

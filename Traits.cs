@@ -12,6 +12,7 @@ using System.Text;
 using TMPro;
 using Obeliskial_Essentials;
 using System.Data.Common;
+using BepInEx;
 
 namespace Carl
 {
@@ -72,24 +73,39 @@ namespace Carl
 
             if (_trait == trait0)
             {
-                // Gain 1 evade at combat start 
                 LogDebug($"Handling Trait {traitId}: {traitName}");
-                _character.SetAuraTrait(_character, "evade", 1);
             }
 
 
             else if (_trait == trait2a)
             {
                 // trait2a
-                // Evasion +1. 
-                // Evasion on you stacks and increases All Damage by 1 per charge. 
-                // When you play a Defense card, gain 1 Energy and Draw 1. (2 times/turn)
+                // When you play a Flask or Attack that costs energy, 
+                // Refund 1 and apply 2 Burn or 2 Crack to a random enemy respectively. (3 times/turn)                
 
-                if (CanIncrementTraitActivations(traitId) && _castedCard.HasCardType(Enums.CardType.Defense))// && MatchManager.Instance.energyJustWastedByHero > 0)
+                if (CanIncrementTraitActivations(traitId) && _castedCard.HasCardType(Enums.CardType.Flask) && _castedCard.HasCardType(Enums.CardType.Attack) && MatchManager.Instance.energyJustWastedByHero > 0)
                 {
                     LogDebug($"Handling Trait {traitId}: {traitName}");
                     _character?.ModifyEnergy(1);
-                    DrawCards(1);
+                    Character randomEnemy = GetRandomCharacter(teamNpc);
+                    randomEnemy?.SetAuraTrait(_character, "crack", 2);
+                    randomEnemy?.SetAuraTrait(_character, "burn", 2);
+                    IncrementTraitActivations(traitId);
+                }
+                else if (CanIncrementTraitActivations(traitId) && _castedCard.HasCardType(Enums.CardType.Flask) && MatchManager.Instance.energyJustWastedByHero > 0)
+                {
+                    LogDebug($"Handling Trait {traitId}: {traitName}");
+                    _character?.ModifyEnergy(1);
+                    Character randomEnemy = GetRandomCharacter(teamNpc);
+                    randomEnemy?.SetAuraTrait(_character, "burn", 2);
+                    IncrementTraitActivations(traitId);
+                }
+                else if (CanIncrementTraitActivations(traitId) && _castedCard.HasCardType(Enums.CardType.Attack) && MatchManager.Instance.energyJustWastedByHero > 0)
+                {
+                    LogDebug($"Handling Trait {traitId}: {traitName}");
+                    Character randomEnemy = GetRandomCharacter(teamNpc);
+                    randomEnemy?.SetAuraTrait(_character, "crack", 2);
+                    _character?.ModifyEnergy(1);
                     IncrementTraitActivations(traitId);
                 }
             }
@@ -99,26 +115,29 @@ namespace Carl
             else if (_trait == trait2b)
             {
                 // trait2b:
-                // Stealth on heroes increases All Damage by an additional 15% per charge and All Resistances by an additional 5% per charge.",
+                // When hit, Gain 2 Vitality.
                 LogDebug($"Handling Trait {traitId}: {traitName}");
+                _character?.SetAuraTrait(_character, "vitality", 2);
 
             }
 
             else if (_trait == trait4a)
             {
                 // trait 4a;
-                // Evasion on you can't be purged unless specified. 
-                // Stealth grants 25% additional damage per charge.",
-
                 LogDebug($"Handling Trait {traitId}: {traitName}");
             }
 
             else if (_trait == trait4b)
             {
                 // trait 4b:
-                // Heroes Only lose 75% stealth charges rounding down when acting in stealth.
+                // Whenever you play a Flask, Draw 1.
                 LogDebug($"Handling Trait {traitId}: {traitName}");
+                if (_castedCard.HasCardType(Enums.CardType.Flask))
+                {
+                    DrawCards(1);
+                }
             }
+
 
         }
 
@@ -140,6 +159,20 @@ namespace Carl
                 return false;
             }
             return true;
+        }
+
+        [HarmonyPostfix]
+        [HarmonyPatch(typeof(Hero), "AssignTrait")]
+
+        public static void AssignTraitPrefix(Hero __instance, string traitName)
+        {
+            TraitData traitData = Globals.Instance.GetTraitData(traitName);
+            if (!((UnityEngine.Object)traitData != (UnityEngine.Object)null))
+                return;
+            if (traitData.Id == trait4a)
+            {
+                __instance.Pet = "crawlerprincessdonutrare";
+            }
         }
 
 
@@ -256,52 +289,70 @@ namespace Carl
             isDamagePreviewActive = false;
         }
 
-        // [HarmonyPostfix]
-        // [HarmonyPatch(typeof(Character), nameof(Character.SetEvent))]
-        // public static void SetEventPostfix(
-        //     Enums.EventActivation theEvent,
-        //     Character target = null,
-        //     int auxInt = 0,
-        //     string auxString = "")
+        public static string ogPet;
+        public static string rarePet;
+
+        [HarmonyPrefix]
+        [HarmonyPatch(typeof(MatchManager), nameof(MatchManager.DestroyedItemInThisTurn))]
+
+        public static bool DestroyedItemInThisTurnPrefix(MatchManager __instance, int _charIndex, string _cardId)
+        {
+
+            LogDebug("DestroyedItemInThisTurnPrefix");
+            Hero targetHero = MatchManager.Instance.GetHero(_charIndex);
+            if (targetHero == null) { return true; }
+            bool isPet = Globals.Instance?.GetCardData(_cardId)?.CardType == Enums.CardType.Pet;
+            LogDebug($"DestroyedItemInThisTurnPrefix is deleting pet: {isPet}");
+            if (targetHero.Pet?.StartsWith("crawler") ?? false)
+            {
+                ogPet = _cardId;
+                rarePet = ogPet; //Globals.Instance?.GetCardData(_cardId)?.UpgradesToRare?.Id;
+                LogDebug($"Protecting Pet! {_cardId}");
+                return false;
+            }
+            return true;
+        }
+
+        [HarmonyPrefix]
+        [HarmonyPatch(typeof(MatchManager), nameof(MatchManager.CreatePet))]
+
+        public static bool CreatePet(CardData cardPet, GameObject charGO, ref Hero _hero, NPC _npc, bool _fromEnchant = false, string _enchantName = "")
+        {
+            // LogDebug("CreatePet");
+
+            if (cardPet == null || _hero == null) { return true; }
+
+            LogDebug($"Attempting to create pet {cardPet?.Id}, replacing {(_hero.Pet.IsNullOrWhiteSpace() ? _hero.Pet : "no pet")}");
+            if (cardPet.Id.StartsWith("tombstone") && (_hero?.Pet?.StartsWith("crawler") ?? false))
+            {
+                _hero.Pet = ogPet;
+                LogDebug($"Protecting Pet! - ogpet = {ogPet}");
+                return false;
+            }
+            return true;
+        }
+
+        // [HarmonyPrefix]
+        // [HarmonyPatch(typeof(MatchManager), nameof(MatchManager.CastCardAction))]
+
+        // public static void CastCardActionCastCardAction(
+        //     ref CardData _cardActive,
+        //     Transform targetTransformCast,
+        //     CardItem theCardItem,
+        //     string _uniqueCastId,
+        //     bool _automatic,
+        //     CardData _card,
+        //     int _cardIterationTotal,
+        //     int _cardSpecialValueGlobal)
         // {
-        //     if (theEvent == Enums.EventActivation.BeginTurnCardsDealt && AtOManager.Instance.TeamHaveTrait(trait2b))
+        //     // Untested attempt
+        //     HeroItem _heroItem = targetTransformCast.GetComponent<HeroItem>();
+        //     if (_heroItem == null) { return; }
+        //     Hero _hero = MatchManager.Instance.GetHeroById(targetTransformCast.name);
+        //     bool heroHasImmortalPet = _hero != null && _hero.Alive && _hero.Pet != "" && _hero.Pet.EndsWith("rare");
+        //     if (_cardActive.KillPet && heroHasImmortalPet && OnlyImmortalPurples.Value)
         //     {
-        //         string cardToPlay = "tacticianexpectedprophecy";
-        //         PlayCardForFree(cardToPlay);
-        //     }
-
-        // }
-
-
-
-
-
-        // [HarmonyPostfix]
-        // [HarmonyPatch(typeof(CardData), nameof(CardData.SetDescriptionNew))]
-        // public static void SetDescriptionNewPostfix(ref CardData __instance, bool forceDescription = false, Character character = null, bool includeInSearch = true)
-        // {
-        //     // LogInfo("executing SetDescriptionNewPostfix");
-        //     if (__instance == null)
-        //     {
-        //         LogDebug("Null Card");
-        //         return;
-        //     }
-        //     if (!Globals.Instance.CardsDescriptionNormalized.ContainsKey(__instance.Id))
-        //     {
-        //         LogError($"missing card Id {__instance.Id}");
-        //         return;
-        //     }
-
-
-        //     if (__instance.CardName == "Mind Maze")
-        //     {
-        //         StringBuilder stringBuilder1 = new StringBuilder();
-        //         LogDebug($"Current description for {__instance.Id}: {stringBuilder1}");
-        //         string currentDescription = Globals.Instance.CardsDescriptionNormalized[__instance.Id];
-        //         stringBuilder1.Append(currentDescription);
-        //         // stringBuilder1.Replace($"When you apply", $"When you play a Mind Spell\n or apply");
-        //         stringBuilder1.Replace($"Lasts one turn", $"Lasts two turns");
-        //         BinbinNormalizeDescription(ref __instance, stringBuilder1);
+        //         _cardActive.KillPet = false;
         //     }
         // }
 
